@@ -1,66 +1,99 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import api from "@/api/api";
+import PostCard from "@/app/components/PostCard";
+import Paginador from "@/app/components/Paginador";
+
+const Home = () => {
+  const router = useRouter();
+  const [posts, setPosts] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [content, setContent] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadPosts = () => {
+    setError("");
+
+    api.get("/api/home?page=" + page)
+      .then((res) => {
+        const datos = res.data.data || res.data.posts || res.data;
+        setPosts(Array.isArray(datos) ? datos : []);
+      })
+      .catch((err) => {
+        console.log(err.response?.data);
+        setError("No se han podido cargar los posts");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
+    setLoading(true);
+    loadPosts();
+  }, [page]);
+
+  const publicar = () => {
+    if (content.trim() === "") {
+      alert("Escribe algo");
+      return;
+    }
+
+    const texto = content;
+    setContent("");
+
+    api.post("/api/posts", {
+      contenido: texto,
+    })
+      .then(() => {
+        loadPosts();
+      })
+      .catch((err) => {
+        console.log(err.response?.data);
+        alert("Error al publicar");
+      });
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div>
+      <h1>Fake Twitter Home Page</h1>
+      <div className="caja">
+        <textarea
+          placeholder="Publica algo..."
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
         />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        <button onClick={publicar}>Publicar</button>
+      </div>
+
+      <h2>Últimos posts</h2>
+
+      {loading && posts.length === 0 && <p>Loading posts...</p>}
+
+      {error !== "" && <p>{error}</p>}
+
+      {posts.map((post, index) => (
+        <PostCard key={post._id || index} post={post} />
+      ))}
+
+      {!loading && posts.length === 0 && error === "" && (
+        <p>No hay posts todavía</p>
+      )}
+
+      <Paginador pagina={page} setPagina={setPage} />
     </div>
   );
 }
+
+export default Home;
